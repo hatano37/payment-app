@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>支払い管理</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:16px;width:100%;overflow-x:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;background:#0f1117;color:#e8eaf6;min-height:100vh;padding-bottom:80px;overflow-x:hidden}
+
+:root{
+  --bg:#0f1117;--surface:#1a1d27;--s2:#22263a;--border:#2e3250;
+  --accent:#6c8fff;--green:#43e0a0;--pink:#ff7eb3;--red:#ff5f7e;--gold:#ffb74d;
+}
+
+/* ナビ */
+.nav{display:flex;background:var(--surface);border-top:1px solid var(--border);position:fixed;bottom:0;left:0;right:0;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.nav-btn{flex:1;padding:12px 4px 10px;text-align:center;border:none;background:none;color:#8b90b8;font-size:11px;font-family:inherit;cursor:pointer}
+.nav-btn span{display:block;font-size:24px;margin-bottom:3px}
+.nav-btn.on{color:var(--accent)}
+
+/* ヘッダー */
+.hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px 12px;position:sticky;top:0;z-index:90}
+.hdr-row{display:flex;justify-content:space-between;align-items:center}
+.hdr h1{font-size:18px;font-weight:700;color:var(--accent)}
+.hdr .yr{font-size:12px;color:#8b90b8;margin-top:2px}
+.hdr-total{text-align:right}
+.hdr-total .lbl{font-size:11px;color:#8b90b8}
+.hdr-total .val{font-size:20px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+
+/* グループタブ */
+.gtabs-wrap{background:var(--surface);border-bottom:1px solid var(--border);padding:0 14px}
+.gtabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.gtabs::-webkit-scrollbar{display:none}
+.gtab{white-space:nowrap;padding:7px 16px;border-radius:20px;font-size:14px;font-weight:500;border:1px solid var(--border);background:transparent;color:#8b90b8;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:36px}
+.gtab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.gtab .x{font-size:11px;background:rgba(255,255,255,.25);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center}
+.add-g{white-space:nowrap;padding:7px 14px;border-radius:20px;font-size:14px;border:1px dashed var(--border);background:transparent;color:#8b90b8;cursor:pointer;min-height:36px}
+
+/* ページ */
+.page{display:none;padding:16px 16px 0}
+.page.on{display:block}
+
+/* カード */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px}
+.card-ttl{font-size:12px;color:#8b90b8;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+
+/* サマリーグリッド */
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.scard{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:14px}
+.scard .lbl{font-size:12px;color:#8b90b8;margin-bottom:4px}
+.scard .val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.val.blue{color:var(--accent)}.val.pink{color:var(--pink)}
+
+/* メンバー行 */
+.mrow{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);gap:12px}
+.mrow:last-child{border-bottom:none}
+.ava{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;flex-shrink:0}
+.minfo{flex:1;min-width:0}
+.mname{font-size:15px;font-weight:500}
+.mbar{height:5px;background:var(--border);border-radius:3px;margin-top:6px}
+.mbar-fill{height:100%;border-radius:3px;transition:width .5s}
+.mamount{text-align:right;flex-shrink:0}
+.mpaid{font-size:16px;font-weight:700;color:var(--green);font-variant-numeric:tabular-nums}
+.mpct{font-size:12px;color:#8b90b8;margin-top:1px}
+
+/* 棒グラフ */
+.brow{margin-bottom:12px}
+.blbl{display:flex;justify-content:space-between;font-size:13px;color:#8b90b8;margin-bottom:4px}
+.bbg{height:26px;background:var(--s2);border-radius:6px;overflow:hidden}
+.bfill{height:100%;border-radius:6px;display:flex;align-items:center;padding-left:8px;font-size:12px;color:#fff;font-weight:600;transition:width .6s}
+
+/* 支払いカード */
+.pitem{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px}
+.ptop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px}
+.pshop{font-size:16px;font-weight:600}
+.ptotal{font-size:18px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.pdate{font-size:13px;color:#8b90b8;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:12px;font-size:13px;font-weight:500;background:var(--s2);border:1px solid var(--border)}
+.chip-amt{color:var(--green);font-variant-numeric:tabular-nums}
+.pmemo{font-size:13px;color:#8b90b8;margin-bottom:8px}
+.pactions{display:flex;gap:8px}
+
+/* ボタン */
+.btn{padding:14px 20px;border-radius:12px;font-size:15px;font-weight:600;border:none;cursor:pointer;font-family:inherit;transition:opacity .15s;touch-action:manipulation}
+.btn:active{opacity:.75}
+.btn-p{background:var(--accent);color:#fff;width:100%;display:block;text-align:center}
+.btn-sm{padding:8px 14px;border-radius:8px;font-size:14px;border:1px solid var(--border);background:var(--s2);color:#8b90b8;cursor:pointer;font-family:inherit;touch-action:manipulation}
+.btn-sm.red{color:var(--red);border-color:var(--red)}
+
+/* FAB */
+.fab{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));right:18px;width:60px;height:60px;border-radius:50%;background:var(--accent);color:#fff;font-size:32px;border:none;cursor:pointer;box-shadow:0 4px 20px rgba(108,143,255,.45);display:flex;align-items:center;justify-content:center;z-index:89;touch-action:manipulation}
+.fab:active{transform:scale(.9)}
+
+/* モーダル */
+.overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;width:100%;background:rgba(0,0,0,.75);z-index:200;align-items:flex-end;justify-content:center}
+.overlay.on{display:flex}
+.modal{background:var(--surface);border-radius:20px 20px 0 0;border-top:1px solid var(--border);padding:22px 18px 40px;width:100%;max-width:100%;max-height:92vh;overflow-y:auto;box-sizing:border-box}
+.modal-ttl{font-size:17px;font-weight:700;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center}
+.modal-x{font-size:22px;background:none;border:none;color:#8b90b8;cursor:pointer;padding:4px 8px;line-height:1}
+
+/* フォーム */
+.fg{margin-bottom:16px}
+.flbl{font-size:13px;color:#8b90b8;margin-bottom:6px;display:block;font-weight:500}
+.finput{width:100%;padding:13px 14px;background:var(--s2);border:1px solid var(--border);border-radius:10px;color:#e8eaf6;font-size:16px;font-family:inherit;outline:none;-webkit-appearance:none}
+.finput:focus{border-color:var(--accent)}
+
+/* 支払者行 */
+.prows{display:flex;flex-direction:column;gap:8px}
+.prow{display:flex;gap:8px;align-items:center;background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.prow select{flex:1.2;background:transparent;border:none;outline:none;color:#e8eaf6;font-family:inherit;font-size:15px;-webkit-appearance:none}
+.prow input{flex:1;background:transparent;border:none;outline:none;color:#e8eaf6;font-family:inherit;font-size:15px;text-align:right;min-width:0;font-variant-numeric:tabular-nums}
+.prow .sep{color:#8b90b8;font-size:14px;flex-shrink:0}
+.prow .rmv{background:none;border:none;color:var(--red);font-size:22px;cursor:pointer;padding:0 2px;flex-shrink:0;line-height:1;touch-action:manipulation}
+.add-prow{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px;border-radius:10px;border:1px dashed var(--border);background:transparent;color:#8b90b8;font-size:14px;cursor:pointer;font-family:inherit;width:100%;margin-top:4px;touch-action:manipulation}
+
+/* フィルター */
+.frow{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.frow::-webkit-scrollbar{display:none}
+.fchip{white-space:nowrap;padding:7px 14px;border-radius:14px;font-size:13px;border:1px solid var(--border);background:transparent;color:#8b90b8;cursor:pointer;font-family:inherit;min-height:34px;touch-action:manipulation}
+.fchip.on{border-color:var(--accent);color:var(--accent);background:var(--s2)}
+
+/* 月ヘッダー */
+.mhdr{font-size:13px;font-weight:600;color:#8b90b8;letter-spacing:.08em;padding:10px 0 8px;display:flex;align-items:center;gap:8px}
+.mhdr::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* 合計表示 */
+.total-disp{padding:13px 14px;background:var(--s2);border:1px solid var(--border);border-radius:10px;font-size:20px;color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+
+/* メンバータグ */
+.mtag{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--s2);border:1px solid var(--border);border-radius:14px;font-size:14px;margin:3px}
+.mtag .rx{cursor:pointer;color:var(--red);font-size:16px}
+
+/* 空・エラー */
+.empty{text-align:center;padding:48px 20px;color:#8b90b8}
+.empty .ico{font-size:40px;display:block;margin-bottom:12px}
+.empty p{font-size:15px;line-height:1.8}
+
+/* ステータスバー */
+.status-bar{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:13px;border-radius:10px;margin-bottom:12px}
+.status-bar.ok{background:#43e0a020;color:var(--green);border:1px solid #43e0a040}
+.status-bar.err{background:#ff5f7e20;color:var(--red);border:1px solid #ff5f7e40}
+.status-bar.loading{background:#6c8fff20;color:var(--accent);border:1px solid #6c8fff40}
+
+/* ローディング */
+.loading-wrap{position:fixed;inset:0;background:rgba(15,17,23,.88);z-index:300;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.loading-wrap.on{display:flex}
+.spinner{width:40px;height:40px;border:3px solid #2e3250;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-msg{color:#8b90b8;font-size:14px}
+
+/* トースト */
+.toast{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:20px;font-size:13px;font-weight:600;z-index:400;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.5);pointer-events:none}
+</style>
+</head>
+<body>
+
+<!-- ローディング -->
+<div class="loading-wrap" id="ldWrap">
+  <div class="spinner"></div>
+  <div class="loading-msg" id="ldMsg">読み込み中...</div>
+</div>
+
+<!-- ヘッダー -->
+<div class="hdr">
+  <div class="hdr-row">
+    <div>
+      <h1>💴 支払い管理</h1>
+      <div class="yr" id="yrLbl"></div>
+    </div>
+    <div class="hdr-total">
+      <div class="lbl">年度合計</div>
+      <div class="val blue" id="hdrTotal">¥0</div>
+    </div>
+  </div>
+</div>
+
+<!-- グループタブ -->
+<div class="gtabs-wrap">
+  <div class="gtabs" id="gtabs"></div>
+</div>
+
+<!-- ページ -->
+<div class="page on" id="p-home"></div>
+<div class="page" id="p-list">
+  <div class="frow" id="mfilter"></div>
+  <div id="plist"></div>
+</div>
+<div class="page" id="p-settings"></div>
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="openAdd()">＋</button>
+
+<!-- ナビ -->
+<div class="nav">
+  <button class="nav-btn on" id="nb-home" onclick="goPage('home',this)"><span>🏠</span>サマリー</button>
+  <button class="nav-btn" id="nb-list" onclick="goPage('list',this)"><span>📋</span>一覧</button>
+  <button class="nav-btn" id="nb-settings" onclick="goPage('settings',this)"><span>⚙️</span>設定</button>
+</div>
+
+<!-- 支払いモーダル -->
+<div class="overlay" id="payModal">
+  <div class="modal">
+    <div class="modal-ttl">
+      <span id="payModalTtl">支払いを追加</span>
+      <button class="modal-x" onclick="closeOverlay('payModal')">✕</button>
+    </div>
+    <div class="fg"><label class="flbl">📅 日付</label><input type="date" class="finput" id="f_date"></div>
+    <div class="fg"><label class="flbl">🏪 お店・用途</label><input type="text" class="finput" id="f_shop" placeholder="例: 居酒屋ABC"></div>
+    <div class="fg">
+      <label class="flbl">👤 支払者と金額 <span style="font-weight:400;color:#8b90b8">（複数追加可）</span></label>
+      <div class="prows" id="f_prows"></div>
+      <button class="add-prow" onclick="addProw()">＋ 支払者を追加</button>
+    </div>
+    <div class="fg"><label class="flbl">💰 合計（自動計算）</label><div class="total-disp" id="f_total">¥0</div></div>
+    <div class="fg"><label class="flbl">📝 メモ（任意）</label><input type="text" class="finput" id="f_memo" placeholder="メモ"></div>
+    <button class="btn btn-p" onclick="savePay()">保存</button>
+  </div>
+</div>
+
+<!-- グループモーダル -->
+<div class="overlay" id="grpModal">
+  <div class="modal">
+    <div class="modal-ttl">
+      <span>グループを追加</span>
+      <button class="modal-x" onclick="closeOverlay('grpModal')">✕</button>
+    </div>
+    <div class="fg"><label class="flbl">グループ名</label><input type="text" class="finput" id="g_name" placeholder="例: 友達グループ"></div>
+    <button class="btn btn-p" onclick="saveGrp()">作成</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  設定
+// ═══════════════════════════════════════
+const SB_URL = 'https://bfeqxlclrxqxlwkipwtl.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJmZXF4bGNscnhxeGx3a2lwd3RsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDM5MjkwMDcsImV4cCI6MjA1OTUwNTAwN30.WYwFJHHxBxNO_7VV8SvSRaIvB1EylHwH8e1s5V7kefI';
+const LSKEY  = 'pm_local_v1';
+const COLORS = ['#6c8fff','#ff7eb3','#43e0a0','#ffb74d','#b39dff','#4dd0e1','#ef9a9a','#a5d6a7'];
+
+// ═══════════════════════════════════════
+//  状態
+// ═══════════════════════════════════════
+let D = { groups:[], payments:[], activeGroup:null };
+let editId = null;
+let curPage = 'home';
+let selMonth = 'all';
+let isSaving = false;
+let isOnline = false; // Supabase接続できているか
+
+// ═══════════════════════════════════════
+//  ローカルストレージ（オフラインバックアップ）
+// ═══════════════════════════════════════
+function lsSave() {
+  try { localStorage.setItem(LSKEY, JSON.stringify(D)); } catch(e){}
+}
+function lsLoad() {
+  try { return JSON.parse(localStorage.getItem(LSKEY) || 'null'); } catch(e){ return null; }
+}
+
+// ═══════════════════════════════════════
+//  Supabase API
+// ═══════════════════════════════════════
+const H = { 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY, 'Content-Type':'application/json', 'Accept':'application/json' };
+
+async function sbGet(table, q='') {
+  const r = await fetch(SB_URL+'/rest/v1/'+table+q, { headers:H });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function sbUpsert(table, body) {
+  const r = await fetch(SB_URL+'/rest/v1/'+table, {
+    method:'POST', headers:Object.assign({},H,{Prefer:'resolution=merge-duplicates,return=representation'}),
+    body:JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function sbDel(table, id) {
+  const r = await fetch(SB_URL+'/rest/v1/'+table+'?id=eq.'+id, { method:'DELETE', headers:H });
+  if (!r.ok) throw new Error(r.status);
+}
+
+// ═══════════════════════════════════════
+//  初期ロード
+// ═══════════════════════════════════════
+async function init() {
+  // まずローカルデータで即表示
+  const local = lsLoad();
+  if (local && local.groups && local.groups.length) {
+    D = local;
+    renderAll();
+    renderStatus('loading', '☁️ クラウドに接続中...');
+  } else {
+    showLd('読み込み中...');
+  }
+
+  // Supabaseから取得
+  try {
+    const [groups, payments] = await Promise.all([
+      sbGet('groups','?order=id'),
+      sbGet('payments','?order=date.desc')
+    ]);
+    D.groups   = groups.map(r=>({id:r.id, name:r.name, members:r.members||[]}));
+    D.payments = payments.map(r=>({id:r.id, groupId:r.group_id, date:r.date, shop:r.shop, memo:r.memo||'', payers:r.payers||[]}));
+
+    const saved = localStorage.getItem('pm_ag');
+    D.activeGroup = (saved && D.groups.find(g=>g.id===saved)) ? saved : (D.groups[0]?.id||null);
+
+    if (!D.groups.length) {
+      const id='g'+Date.now();
+      await sbUpsert('groups',{id,name:'グループ1',members:[]});
+      D.groups=[{id,name:'グループ1',members:[]}];
+      D.activeGroup=id;
+    }
+    isOnline = true;
+    lsSave();
+    hideLd(); renderAll();
+    renderStatus('ok','✅ クラウド接続済み・データ保存されます');
+    setTimeout(clearStatus, 3000);
+  } catch(e) {
+    hideLd();
+    isOnline = false;
+    if (!D.groups.length) {
+      // ローカルにも何もない場合はデフォルト作成
+      const id='g'+Date.now();
+      D.groups=[{id,name:'グループ1',members:[]}];
+      D.activeGroup=id;
+      lsSave();
+    }
+    renderAll();
+    renderStatus('err','⚠️ オフライン動作中（データはこの端末に保存）');
+  }
+}
+
+// ═══════════════════════════════════════
+//  UI ヘルパー
+// ═══════════════════════════════════════
+const fmt   = n => '¥'+Math.round(n).toLocaleString('ja-JP');
+const clr   = i => COLORS[i%COLORS.length];
+const ini   = s => s?s.slice(0,1):'?';
+const getG  = () => D.groups.find(g=>g.id===D.activeGroup);
+const pSum  = p => (p.payers||[]).reduce((s,r)=>s+(parseFloat(r.amount)||0),0);
+
+function showLd(msg='読み込み中...') { document.getElementById('ldMsg').textContent=msg; document.getElementById('ldWrap').classList.add('on'); }
+function hideLd() { document.getElementById('ldWrap').classList.remove('on'); }
+
+function toast(msg, ok=true) {
+  const t=document.createElement('div');
+  t.className='toast';
+  t.textContent=msg;
+  t.style.background=ok?'#43e0a0':'#ff5f7e';
+  t.style.color='#0f1117';
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),2200);
+}
+
+function renderStatus(type, msg) {
+  let el=document.getElementById('statusBar');
+  if (!el) {
+    el=document.createElement('div');
+    el.id='statusBar';
+    el.style.margin='0 16px 8px';
+    const pages=document.getElementById('p-home');
+    pages.parentNode.insertBefore(el,pages);
+  }
+  el.className='status-bar '+type;
+  el.textContent=msg;
+  el.style.display='flex';
+}
+function clearStatus() {
+  const el=document.getElementById('statusBar');
+  if(el) el.style.display='none';
+}
+
+function fiscalY() { const d=new Date(),m=d.getMonth()+1,y=d.getFullYear(); return m>=4?y:y-1; }
+function yearPays(gid) {
+  const y=fiscalY();
+  return D.payments.filter(p=>p.groupId===gid&&p.date>=y+'-04-01'&&p.date<=(y+1)+'-03-31');
+}
+function filtPays(gid,mo) {
+  let ps=D.payments.filter(p=>p.groupId===gid);
+  if(mo&&mo!=='all') ps=ps.filter(p=>p.date&&p.date.startsWith(mo));
+  return ps.sort((a,b)=>b.date>a.date?1:-1);
+}
+function moList(gid) {
+  const s=new Set();
+  D.payments.filter(p=>p.groupId===gid).forEach(p=>{if(p.date)s.add(p.date.slice(0,7));});
+  return [...s].sort().reverse();
+}
+function stats(pays,members) {
+  const st={};members.forEach(m=>st[m]=0);
+  pays.forEach(p=>(p.payers||[]).forEach(r=>{if(st[r.name]!==undefined)st[r.name]+=parseFloat(r.amount)||0;}));
+  return st;
+}
+
+// ═══════════════════════════════════════
+//  描画
+// ═══════════════════════════════════════
+function renderAll() {
+  renderTabs(); renderYr(); renderTotal();
+  if(curPage==='home') renderHome();
+  if(curPage==='list') renderList();
+  if(curPage==='settings') renderSettings();
+}
+
+function renderYr() {
+  const y=fiscalY();
+  document.getElementById('yrLbl').textContent=y+'年度 ('+y+'/4 〜 '+(y+1)+'/3)';
+}
+function renderTotal() {
+  const g=getG();
+  const t=g?yearPays(g.id).reduce((s,p)=>s+pSum(p),0):0;
+  document.getElementById('hdrTotal').textContent=fmt(t);
+}
+function renderTabs() {
+  document.getElementById('gtabs').innerHTML=
+    D.groups.map(g=>`
+      <button class="gtab ${g.id===D.activeGroup?'on':''}" onclick="switchG('${g.id}')">
+        ${g.name}
+        ${D.groups.length>1?`<span class="x" onclick="event.stopPropagation();delGrp('${g.id}')">✕</span>`:''}
+      </button>`).join('')+
+    `<button class="add-g" onclick="openGrpModal()">＋グループ</button>`;
+}
+
+function renderHome() {
+  const g=getG();
+  const el=document.getElementById('p-home');
+  // ステータスバーは別途管理するので既存コンテンツのみ置き換え
+  const statusEl=document.getElementById('statusBar');
+
+  if(!g||!g.members.length){
+    el.innerHTML='<div class="empty"><span class="ico">👥</span><p>「設定」からメンバーを追加してください</p></div>';
+    if(statusEl)el.insertAdjacentElement('afterbegin',statusEl);
+    return;
+  }
+  const ps=yearPays(g.id);
+  const tot=ps.reduce((s,p)=>s+pSum(p),0);
+  const st=stats(ps,g.members);
+  const mx=Math.max(...Object.values(st),1);
+
+  let h=`
+    <div class="sgrid">
+      <div class="scard"><div class="lbl">年度合計支払</div><div class="val blue">${fmt(tot)}</div></div>
+      <div class="scard"><div class="lbl">件数</div><div class="val pink">${ps.length}件</div></div>
+    </div>
+    <div class="card"><div class="card-ttl">メンバー別</div>`;
+  g.members.forEach((m,i)=>{
+    const paid=st[m]||0, pct=tot>0?paid/tot*100:0;
+    h+=`<div class="mrow">
+      <div class="ava" style="background:${clr(i)}">${ini(m)}</div>
+      <div class="minfo">
+        <div class="mname">${m}</div>
+        <div class="mbar"><div class="mbar-fill" style="width:${Math.min(pct,100).toFixed(1)}%;background:${clr(i)}"></div></div>
+      </div>
+      <div class="mamount"><div class="mpaid">${fmt(paid)}</div><div class="mpct">${pct.toFixed(1)}%</div></div>
+    </div>`;
+  });
+  h+=`</div><div class="card"><div class="card-ttl">支払い割合</div>`;
+  g.members.forEach((m,i)=>{
+    const paid=st[m]||0, pct=tot>0?paid/tot*100:0, w=(paid/mx*100).toFixed(1);
+    h+=`<div class="brow">
+      <div class="blbl"><span>${m}</span><span>${fmt(paid)} (${pct.toFixed(1)}%)</span></div>
+      <div class="bbg"><div class="bfill" style="width:${w}%;background:${clr(i)}">${w>18?pct.toFixed(1)+'%':''}</div></div>
+    </div>`;
+  });
+  h+=`</div>`;
+  el.innerHTML=h;
+  if(statusEl)el.insertAdjacentElement('afterbegin',statusEl);
+}
+
+function renderList() {
+  const g=getG(); if(!g) return;
+  const ms=moList(g.id);
+  document.getElementById('mfilter').innerHTML=
+    `<button class="fchip ${selMonth==='all'?'on':''}" onclick="setMo('all')">すべて</button>`+
+    ms.map(m=>{const[y,mo]=m.split('-');return`<button class="fchip ${selMonth===m?'on':''}" onclick="setMo('${m}')">${y}/${mo}</button>`;}).join('');
+
+  const ps=filtPays(g.id,selMonth);
+  const el=document.getElementById('plist');
+  if(!ps.length){el.innerHTML='<div class="empty"><span class="ico">📭</span><p>支払いがありません<br>＋から追加しましょう</p></div>';return;}
+
+  const byM={};
+  ps.forEach(p=>{const k=p.date?p.date.slice(0,7):'不明';(byM[k]=byM[k]||[]).push(p);});
+  let h='';
+  Object.entries(byM).sort((a,b)=>b[0]>a[0]?1:-1).forEach(([mk,items])=>{
+    const[y,mo]=mk.split('-');
+    const mt=items.reduce((s,p)=>s+pSum(p),0);
+    h+=`<div class="mhdr">${y}年${parseInt(mo)}月 <span style="color:var(--accent)">${fmt(mt)}</span></div>`;
+    items.forEach(p=>{
+      const tot=pSum(p);
+      const chips=(p.payers||[]).map(r=>{const mi=g.members.indexOf(r.name);return`<span class="chip" style="border-color:${clr(mi)}50"><span style="color:${clr(mi)}">${r.name}</span><span class="chip-amt"> ${fmt(r.amount)}</span></span>`;}).join('');
+      h+=`<div class="pitem">
+        <div class="ptop"><div class="pshop">${p.shop||'—'}</div><div class="ptotal">${fmt(tot)}</div></div>
+        <div class="pdate">📅 ${p.date?p.date.slice(5).replace('-','/'):'—'}</div>
+        <div class="chips">${chips}</div>
+        ${p.memo?`<div class="pmemo">📝 ${p.memo}</div>`:''}
+        <div class="pactions">
+          <button class="btn-sm" onclick="openEdit('${p.id}')">編集</button>
+          <button class="btn-sm red" onclick="delPay('${p.id}')">削除</button>
+        </div>
+      </div>`;
+    });
+  });
+  el.innerHTML=h;
+}
+
+function renderSettings() {
+  const g=getG(); if(!g) return;
+  document.getElementById('p-settings').innerHTML=`
+    <div class="card">
+      <div class="card-ttl">グループ名</div>
+      <div style="display:flex;gap:8px">
+        <input type="text" class="finput" id="s_gname" value="${g.name}" style="flex:1">
+        <button class="btn btn-p" style="width:auto;padding:13px 18px" onclick="renameG()">変更</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-ttl">メンバー管理</div>
+      <div style="margin-bottom:12px;min-height:28px">
+        ${g.members.map((m,i)=>`<span class="mtag"><span style="color:${clr(i)}">${ini(m)}</span>${m}<span class="rx" onclick="delMember('${m}')">×</span></span>`).join('')}
+        ${!g.members.length?'<span style="color:#8b90b8;font-size:14px">メンバーがいません</span>':''}
+      </div>
+      <div style="display:flex;gap:8px">
+        <input type="text" class="finput" id="s_mname" placeholder="氏名を入力" style="flex:1">
+        <button class="btn btn-p" style="width:auto;padding:13px 18px" onclick="addMember()">追加</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-ttl">接続状態</div>
+      <div style="font-size:14px;color:${isOnline?'var(--green)':'var(--gold)'}">
+        ${isOnline?'✅ Supabase接続中・自動保存':'⚠️ オフライン（端末に保存）'}
+      </div>
+      <button class="btn btn-p" style="margin-top:12px" onclick="init()">🔄 再接続・最新データ取得</button>
+    </div>
+    <div class="card">
+      <div class="card-ttl">データ管理</div>
+      <button class="btn btn-p" onclick="exportCSV()">📤 CSVエクスポート</button>
+    </div>`;
+}
+
+// ═══════════════════════════════════════
+//  支払いモーダル
+// ═══════════════════════════════════════
+function openAdd() {
+  const g=getG();
+  if(!g||!g.members.length){alert('先に「設定」からメンバーを追加してください');return;}
+  editId=null;
+  document.getElementById('payModalTtl').textContent='支払いを追加';
+  document.getElementById('f_date').value=new Date().toISOString().slice(0,10);
+  document.getElementById('f_shop').value='';
+  document.getElementById('f_memo').value='';
+  document.getElementById('f_prows').innerHTML='';
+  addProw(); updTotal();
+  document.getElementById('payModal').classList.add('on');
+}
+function openEdit(id) {
+  const p=D.payments.find(x=>x.id===id); if(!p) return;
+  const g=getG();
+  editId=id;
+  document.getElementById('payModalTtl').textContent='支払いを編集';
+  document.getElementById('f_date').value=p.date||'';
+  document.getElementById('f_shop').value=p.shop||'';
+  document.getElementById('f_memo').value=p.memo||'';
+  document.getElementById('f_prows').innerHTML='';
+  (p.payers||[]).forEach(r=>addProw(r.name,r.amount));
+  if(!(p.payers||[]).length) addProw();
+  updTotal();
+  document.getElementById('payModal').classList.add('on');
+}
+function addProw(name='',amount='') {
+  const g=getG();
+  const opts=g.members.map(m=>`<option value="${m}" ${m===name?'selected':''}>${m}</option>`).join('');
+  const row=document.createElement('div');
+  row.className='prow';
+  row.innerHTML=`<select oninput="updTotal()">${opts}</select><span class="sep">¥</span><input type="number" inputmode="numeric" placeholder="0" value="${amount}" oninput="updTotal()"><button class="rmv" onclick="this.closest('.prow').remove();updTotal()">✕</button>`;
+  document.getElementById('f_prows').appendChild(row);
+  updTotal();
+}
+function updTotal() {
+  const t=[...document.querySelectorAll('#f_prows .prow')].reduce((s,r)=>s+(parseFloat(r.querySelector('input').value)||0),0);
+  document.getElementById('f_total').textContent=fmt(t);
+}
+async function savePay() {
+  if(isSaving) return;
+  const g=getG();
+  const date=document.getElementById('f_date').value;
+  const shop=document.getElementById('f_shop').value.trim();
+  const memo=document.getElementById('f_memo').value.trim();
+  const payers=[...document.querySelectorAll('#f_prows .prow')].map(r=>({
+    name:r.querySelector('select').value,
+    amount:parseFloat(r.querySelector('input').value)||0
+  })).filter(r=>r.amount>0);
+  if(!shop){alert('お店・用途を入力してください');return;}
+  if(!payers.length){alert('支払者と金額を入力してください');return;}
+
+  isSaving=true;
+  const p={id:editId||('p'+Date.now()),groupId:g.id,date,shop,memo,payers};
+
+  // ローカルに即反映
+  if(editId) Object.assign(D.payments.find(x=>x.id===editId),p);
+  else D.payments.unshift(p);
+  lsSave();
+  closeOverlay('payModal');
+  renderAll();
+
+  // Supabaseに非同期保存
+  if(isOnline){
+    try {
+      await sbUpsert('payments',{id:p.id,group_id:p.groupId,date:p.date,shop:p.shop,memo:p.memo,payers:p.payers});
+      toast('保存しました ✓');
+    } catch(e){ toast('クラウド保存失敗（端末には保存済）',false); }
+  } else {
+    toast('端末に保存しました（オフライン）');
+  }
+  isSaving=false;
+}
+async function delPay(id) {
+  if(!confirm('この支払いを削除しますか？')) return;
+  D.payments=D.payments.filter(p=>p.id!==id);
+  lsSave(); renderAll();
+  if(isOnline){
+    try{await sbDel('payments',id);toast('削除しました');}
+    catch(e){toast('クラウド削除失敗（端末からは削除済）',false);}
+  } else { toast('削除しました（オフライン）'); }
+}
+
+// ═══════════════════════════════════════
+//  グループ・メンバー
+// ═══════════════════════════════════════
+function openGrpModal(){document.getElementById('g_name').value='';document.getElementById('grpModal').classList.add('on');}
+async function saveGrp(){
+  const name=document.getElementById('g_name').value.trim();
+  if(!name){alert('グループ名を入力してください');return;}
+  const id='g'+Date.now();
+  const g={id,name,members:[]};
+  D.groups.push(g); D.activeGroup=id; localStorage.setItem('pm_ag',id);
+  lsSave(); closeOverlay('grpModal'); renderAll();
+  if(isOnline){try{await sbUpsert('groups',{id,name,members:[]});toast('グループを作成しました ✓');}catch(e){toast('クラウド保存失敗',false);}}
+  else toast('作成しました（オフライン）');
+}
+async function delGrp(id){
+  if(!confirm('このグループを削除しますか？\n（支払いデータも削除されます）')) return;
+  D.groups=D.groups.filter(g=>g.id!==id);
+  D.payments=D.payments.filter(p=>p.groupId!==id);
+  if(!D.groups.length){const gid='g'+Date.now();D.groups=[{id:gid,name:'グループ1',members:[]}];}
+  if(!D.groups.find(g=>g.id===D.activeGroup)) D.activeGroup=D.groups[0].id;
+  localStorage.setItem('pm_ag',D.activeGroup);
+  lsSave(); renderAll();
+  if(isOnline){try{await sbDel('groups',id);}catch(e){}}
+}
+function switchG(id){D.activeGroup=id;selMonth='all';localStorage.setItem('pm_ag',id);renderAll();}
+async function renameG(){
+  const g=getG(),name=document.getElementById('s_gname').value.trim();
+  if(!name) return;
+  g.name=name; lsSave(); renderAll();
+  if(isOnline){try{await sbUpsert('groups',{id:g.id,name:g.name,members:g.members});toast('更新しました ✓');}catch(e){toast('クラウド保存失敗',false);}}
+}
+async function addMember(){
+  const g=getG(),name=document.getElementById('s_mname').value.trim();
+  if(!name) return;
+  if(g.members.includes(name)){alert('同じ名前のメンバーがいます');return;}
+  g.members.push(name);
+  document.getElementById('s_mname').value='';
+  lsSave(); renderSettings();
+  if(isOnline){try{await sbUpsert('groups',{id:g.id,name:g.name,members:g.members});toast(name+' を追加しました ✓');}catch(e){toast('クラウド保存失敗',false);}}
+}
+async function delMember(name){
+  if(!confirm(name+'を削除しますか？')) return;
+  const g=getG(); g.members=g.members.filter(m=>m!==name);
+  lsSave(); renderSettings();
+  if(isOnline){try{await sbUpsert('groups',{id:g.id,name:g.name,members:g.members});}catch(e){}}
+}
+
+// ═══════════════════════════════════════
+//  ナビ・その他
+// ═══════════════════════════════════════
+function goPage(page,btn){
+  curPage=page;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('on'));
+  document.getElementById('p-'+page).classList.add('on');
+  btn.classList.add('on');
+  document.getElementById('fab').style.display=page==='settings'?'none':'flex';
+  renderAll();
+}
+function setMo(m){selMonth=m;renderList();}
+function closeOverlay(id){document.getElementById(id).classList.remove('on');}
+
+document.querySelectorAll('.overlay').forEach(el=>{
+  el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('on');});
+});
+
+function exportCSV(){
+  const g=getG();
+  const ps=yearPays(g.id);
+  const rows=[['日付','お店','合計金額','支払者','支払金額','メモ']];
+  ps.forEach(p=>{
+    (p.payers||[]).forEach((r,i)=>{
+      rows.push([i===0?p.date:'',i===0?p.shop:'',i===0?pSum(p):'',r.name,r.amount,i===0?(p.memo||''):'']);
+    });
+  });
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=Object.assign(document.createElement('a'),{
+    href:URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'})),
+    download:g.name+'_支払い.csv'
+  });
+  a.click();
+}
+
+// ═══════════════════════════════════════
+//  起動
+// ═══════════════════════════════════════
+init();
+</script>
+</body>
+</html>
